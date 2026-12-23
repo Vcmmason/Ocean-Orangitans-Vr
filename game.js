@@ -4,7 +4,7 @@ import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 
 // OCEAN ORANGITANS
-const GAME_VERSION = '0.0.0.3';
+const GAME_VERSION = '0.0.0.4';
 
 const status = document.getElementById('status');
 status.textContent = 'OCEAN ORANGITANS | TEST ' + GAME_VERSION;
@@ -24,7 +24,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x79d9ed);
 scene.fog = new THREE.Fog(0x79d9ed, 45, 180);
 
-// PLAYER RIG
+// PLAYER
 const playerRoot = new THREE.Group();
 playerRoot.position.set(0, 1.35, 5);
 scene.add(playerRoot);
@@ -36,19 +36,15 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   300
 );
-camera.position.set(0, 1.7, 0);
+camera.position.set(0, 1.65, 0);
 playerRoot.add(camera);
 
 // RENDERER
-const renderer = new THREE.WebGLRenderer({
-  antialias: true
-});
-
+const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.xr.enabled = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-
 document.body.appendChild(renderer.domElement);
 
 // LIGHTING
@@ -112,9 +108,10 @@ ctx.fillStyle = '#ff0000';
 ctx.font = 'bold 115px Arial';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'middle';
-ctx.fillText('TEST 0.0.0.3', 512, 256);
+ctx.fillText('TEST 0.0.0.4', 512, 256);
 
 const signTexture = new THREE.CanvasTexture(signCanvas);
+signTexture.colorSpace = THREE.SRGBColorSpace;
 
 const sign = new THREE.Mesh(
   new THREE.PlaneGeometry(11, 5.5),
@@ -200,7 +197,6 @@ checkpoints.forEach(p => {
     new THREE.CylinderGeometry(0.12, 0.12, 3, 8),
     new THREE.MeshStandardMaterial({ color: 0xffffff })
   );
-
   pole.position.set(p.x, top + 1.5, p.z);
   scene.add(pole);
 
@@ -208,7 +204,6 @@ checkpoints.forEach(p => {
     new THREE.BoxGeometry(1.5, 0.8, 0.08),
     new THREE.MeshStandardMaterial({ color: 0xffdd22 })
   );
-
   flag.position.set(p.x + 0.7, top + 3, p.z);
   scene.add(flag);
 });
@@ -224,7 +219,6 @@ function makeTree(x, z, scale = 1) {
     ),
     woodMat
   );
-
   trunk.position.set(x, 2.5 * scale, z);
   scene.add(trunk);
 
@@ -233,13 +227,11 @@ function makeTree(x, z, scale = 1) {
       new THREE.ConeGeometry(0.7 * scale, 4 * scale, 5),
       leafMat
     );
-
     leaf.position.set(
       x + Math.sin(i * Math.PI / 3) * 1.5 * scale,
       5 * scale,
       z + Math.cos(i * Math.PI / 3) * 1.5 * scale
     );
-
     leaf.rotation.z = Math.sin(i * Math.PI / 3) * 0.8;
     leaf.rotation.x = Math.cos(i * Math.PI / 3) * 0.8;
     scene.add(leaf);
@@ -248,7 +240,6 @@ function makeTree(x, z, scale = 1) {
 
 for (let i = 0; i < 16; i++) {
   const angle = i / 16 * Math.PI * 2;
-
   makeTree(
     Math.cos(angle) * 17,
     -25 + Math.sin(angle) * 17,
@@ -279,29 +270,64 @@ document.body.appendChild(modelStatus);
 const loader = new GLTFLoader();
 
 loader.load(
-  './Monke_rigged.glb',
+  './Monke_rigged.glb?v=' + GAME_VERSION,
   gltf => {
     playerModel = gltf.scene;
-    playerModel.scale.setScalar(1);
-    playerModel.position.set(0, -1.7, 0);
-    playerRoot.add(playerModel);
 
+    // Find the model's original size.
+    playerModel.scale.setScalar(1);
+    playerModel.position.set(0, 0, 0);
+    playerModel.updateMatrixWorld(true);
+
+    const originalBounds = new THREE.Box3().setFromObject(playerModel);
+    const originalSize = new THREE.Vector3();
+    originalBounds.getSize(originalSize);
+
+    if (originalSize.y <= 0 || !Number.isFinite(originalSize.y)) {
+      modelStatus.textContent = 'Monkey error: model has no height.';
+      return;
+    }
+
+    // Automatically size the monkey to about 1.8 metres tall.
+    const targetHeight = 1.8;
+    const scale = targetHeight / originalSize.y;
+    playerModel.scale.setScalar(scale);
+    playerModel.updateMatrixWorld(true);
+
+    // Put the bottom of the model at the player's feet.
+    const scaledBounds = new THREE.Box3().setFromObject(playerModel);
+    playerModel.position.y -= scaledBounds.min.y;
+    playerModel.updateMatrixWorld(true);
+
+    // Collect the named bones.
     playerModel.traverse(object => {
       if (object.isBone && boneNames.includes(object.name)) {
         bones[object.name] = object;
       }
     });
 
+    playerRoot.add(playerModel);
+
     const missing = boneNames.filter(name => !bones[name]);
 
     modelStatus.textContent = missing.length
-      ? 'Monkey loaded. Missing bones: ' + missing.length
+      ? 'Monkey loaded! Missing bones: ' + missing.length
       : 'Monkey loaded! All 21 bones found.';
+
+    console.log('Monkey model loaded:', gltf);
+    console.log('Model size before scaling:', originalSize);
+    console.log('Missing bones:', missing);
   },
-  undefined,
+  progress => {
+    if (progress.total > 0) {
+      const percent = Math.round(progress.loaded / progress.total * 100);
+      modelStatus.textContent = 'Monkey loading: ' + percent + '%';
+    }
+  },
   error => {
-    console.error(error);
-    modelStatus.textContent = 'Monkey failed to load. Check GLB file.';
+    console.error('Monkey model loading failed:', error);
+    modelStatus.textContent =
+      'Monkey failed to load. Check exact GLB filename and location.';
   }
 );
 
@@ -310,10 +336,9 @@ let velocityY = 0;
 let grounded = false;
 let yaw = 0;
 let pitch = 0;
-
 let checkpointNumber = 0;
 
-let checkpoint = {
+const checkpoint = {
   x: 0,
   y: 1.35,
   z: 5
@@ -371,12 +396,10 @@ controls.innerHTML = `
   pointer-events:none;
 }
 </style>
-
 <div id="gameInfo">
 TEST ${GAME_VERSION}<br>
 Checkpoint: 0/5
 </div>
-
 <div id="joystick"><div id="stick"></div></div>
 <button id="jump">JUMP</button>
 `;
@@ -407,7 +430,6 @@ joystick.addEventListener('pointermove', e => {
   const rect = joystick.getBoundingClientRect();
   const dx = e.clientX - (rect.left + rect.width / 2);
   const dy = e.clientY - (rect.top + rect.height / 2);
-
   const length = Math.min(42, Math.hypot(dx, dy));
   const angle = Math.atan2(dy, dx);
 
@@ -421,7 +443,6 @@ joystick.addEventListener('pointermove', e => {
 
 function stopJoystick(e) {
   if (e.pointerId !== joyPointer) return;
-
   joyPointer = null;
   moveX = 0;
   moveZ = 0;
@@ -432,13 +453,15 @@ joystick.addEventListener('pointerup', stopJoystick);
 joystick.addEventListener('pointercancel', stopJoystick);
 
 // JUMP
+function jump() {
+  if (!grounded || renderer.xr.isPresenting) return;
+  velocityY = 12.5;
+  grounded = false;
+}
+
 jumpButton.addEventListener('pointerdown', e => {
   e.preventDefault();
-
-  if (grounded) {
-    velocityY = 9;
-    grounded = false;
-  }
+  jump();
 });
 
 // LOOK
@@ -446,7 +469,6 @@ renderer.domElement.style.touchAction = 'none';
 
 renderer.domElement.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch') return;
-
   lookPointer = e.pointerId;
   lastLookX = e.clientX;
   lastLookY = e.clientY;
@@ -457,7 +479,6 @@ renderer.domElement.addEventListener('pointermove', e => {
 
   yaw -= (e.clientX - lastLookX) * 0.005;
   pitch -= (e.clientY - lastLookY) * 0.005;
-
   pitch = Math.max(-1.35, Math.min(1.35, pitch));
 
   lastLookX = e.clientX;
@@ -476,11 +497,7 @@ const keys = {};
 
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
-
-  if (e.code === 'Space' && grounded) {
-    velocityY = 9;
-    grounded = false;
-  }
+  if (e.code === 'Space') jump();
 });
 
 window.addEventListener('keyup', e => {
@@ -493,16 +510,13 @@ const controllers = [
   renderer.xr.getController(1)
 ];
 
-controllers.forEach(controller => {
-  playerRoot.add(controller);
-});
+controllers.forEach(controller => scene.add(controller));
 
 const previousHands = [
   new THREE.Vector3(),
   new THREE.Vector3()
 ];
 
-const handPosition = new THREE.Vector3();
 const handWorld = new THREE.Vector3();
 const handPush = new THREE.Vector3();
 const handWasTouching = [false, false];
@@ -516,13 +530,16 @@ function handTouchesPlatform(position, platform) {
   );
 }
 
-// VR MOVEMENT
+renderer.xr.addEventListener('sessionstart', () => {
+  handWasTouching[0] = false;
+  handWasTouching[1] = false;
+});
+
 function updateVRLocomotion() {
   if (!renderer.xr.isPresenting) return;
 
   for (let i = 0; i < controllers.length; i++) {
     const controller = controllers[i];
-
     controller.getWorldPosition(handWorld);
 
     let touching = false;
@@ -535,7 +552,7 @@ function updateVRLocomotion() {
     }
 
     if (touching && handWasTouching[i]) {
-      handPush.subVectors(previousHands[i], controller.position);
+      handPush.subVectors(previousHands[i], handWorld);
 
       if (handPush.length() > 0.25) {
         handPush.setLength(0.25);
@@ -544,18 +561,15 @@ function updateVRLocomotion() {
       playerRoot.position.addScaledVector(handPush, 1.5);
     }
 
-    previousHands[i].copy(controller.position);
+    previousHands[i].copy(handWorld);
     handWasTouching[i] = touching;
   }
 
-  camera.getWorldPosition(handPosition);
+  const cameraWorld = new THREE.Vector3();
+  camera.getWorldPosition(cameraWorld);
 
-  if (handPosition.y < -12) {
-    playerRoot.position.set(
-      checkpoint.x,
-      checkpoint.y,
-      checkpoint.z
-    );
+  if (cameraWorld.y < -12) {
+    playerRoot.position.set(checkpoint.x, checkpoint.y, checkpoint.z);
   }
 }
 
@@ -565,14 +579,56 @@ if ('xr' in navigator) {
   document.body.appendChild(vrButton);
 }
 
+// SWEPT PLATFORM COLLISION
+// Checks the whole movement path, not just the final position.
+function segmentHitsRectangle(x0, z0, x1, z1, minX, maxX, minZ, maxZ) {
+  let tMin = 0;
+  let tMax = 1;
+
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+
+  function clip(start, delta, min, max) {
+    if (Math.abs(delta) < 0.000001) {
+      return start >= min && start <= max;
+    }
+
+    let a = (min - start) / delta;
+    let b = (max - start) / delta;
+
+    if (a > b) {
+      const temp = a;
+      a = b;
+      b = temp;
+    }
+
+    tMin = Math.max(tMin, a);
+    tMax = Math.min(tMax, b);
+
+    return tMin <= tMax;
+  }
+
+  return (
+    clip(x0, dx, minX, maxX) &&
+    clip(z0, dz, minZ, maxZ)
+  );
+}
+
 // PHYSICS
 const clock = new THREE.Clock();
+const PLAYER_RADIUS = 0.35;
+const GRAVITY = 22;
+const MOVE_SPEED = 8;
 
 function updatePlayer(delta) {
   if (renderer.xr.isPresenting) {
     updateVRLocomotion();
     return;
   }
+
+  const oldX = playerRoot.position.x;
+  const oldZ = playerRoot.position.z;
+  const oldY = playerRoot.position.y;
 
   const forward = new THREE.Vector3(
     -Math.sin(yaw), 0, -Math.cos(yaw)
@@ -591,38 +647,48 @@ function updatePlayer(delta) {
   if (keys.KeyS) inputZ += 1;
 
   const movement = new THREE.Vector3();
-
   movement.addScaledVector(right, inputX);
   movement.addScaledVector(forward, -inputZ);
 
   if (movement.length() > 1) movement.normalize();
 
-  playerRoot.position.addScaledVector(movement, 8 * delta);
+  playerRoot.position.addScaledVector(movement, MOVE_SPEED * delta);
 
-  const oldY = playerRoot.position.y;
+  const newX = playerRoot.position.x;
+  const newZ = playerRoot.position.z;
 
-  velocityY -= 22 * delta;
+  velocityY -= GRAVITY * delta;
   playerRoot.position.y += velocityY * delta;
 
+  const newY = playerRoot.position.y;
   grounded = false;
 
   // PLATFORM LANDING
-  for (const p of platforms) {
-    const withinX =
-      Math.abs(playerRoot.position.x - p.x) < p.width / 2 + 0.3;
+  if (velocityY <= 0) {
+    for (const p of platforms) {
+      const crossedTop =
+        oldY >= p.top - 0.03 &&
+        newY <= p.top;
 
-    const withinZ =
-      Math.abs(playerRoot.position.z - p.z) < p.depth / 2 + 0.3;
+      if (!crossedTop) continue;
 
-    const crossedTop =
-      oldY >= p.top - 0.1 &&
-      playerRoot.position.y <= p.top;
+      const touchedPlatform = segmentHitsRectangle(
+        oldX,
+        oldZ,
+        newX,
+        newZ,
+        p.x - p.width / 2 - PLAYER_RADIUS,
+        p.x + p.width / 2 + PLAYER_RADIUS,
+        p.z - p.depth / 2 - PLAYER_RADIUS,
+        p.z + p.depth / 2 + PLAYER_RADIUS
+      );
 
-    if (withinX && withinZ && velocityY <= 0 && crossedTop) {
-      playerRoot.position.y = p.top;
-      velocityY = 0;
-      grounded = true;
-      break;
+      if (touchedPlatform) {
+        playerRoot.position.y = p.top;
+        velocityY = 0;
+        grounded = true;
+        break;
+      }
     }
   }
 
@@ -637,16 +703,14 @@ function updatePlayer(delta) {
     if (
       Math.abs(playerRoot.position.x - p.x) < 2.5 &&
       Math.abs(playerRoot.position.z - p.z) < 2.5 &&
-      Math.abs(playerRoot.position.y - platform.top) < 1 &&
+      Math.abs(playerRoot.position.y - platform.top) < 0.5 &&
       i + 1 > checkpointNumber
     ) {
       checkpointNumber = i + 1;
 
-      checkpoint = {
-        x: p.x,
-        y: platform.top,
-        z: p.z
-      };
+      checkpoint.x = p.x;
+      checkpoint.y = platform.top;
+      checkpoint.z = p.z;
 
       gameInfo.innerHTML =
         `TEST ${GAME_VERSION}<br>Checkpoint: ${checkpointNumber}/5`;
@@ -675,7 +739,6 @@ status.textContent = 'OCEAN ORANGITANS | TEST ' + GAME_VERSION;
 
 renderer.setAnimationLoop(() => {
   const delta = Math.min(clock.getDelta(), 0.05);
-
   updatePlayer(delta);
   renderer.render(scene, camera);
 });
