@@ -58,6 +58,40 @@ const grass = new THREE.Mesh(
 grass.position.set(0, 0.5, -25);
 scene.add(grass);
 
+// GIANT EEEEEEEEEEE BLOCK
+const giantBlock = new THREE.Mesh(
+  new THREE.BoxGeometry(12, 8, 3),
+  new THREE.MeshStandardMaterial({ color: 0xff3300 })
+);
+
+giantBlock.position.set(0, 5, -15);
+scene.add(giantBlock);
+
+// Giant sign text
+const signCanvas = document.createElement('canvas');
+signCanvas.width = 1024;
+signCanvas.height = 512;
+
+const ctx = signCanvas.getContext('2d');
+ctx.fillStyle = '#ffffff';
+ctx.fillRect(0, 0, 1024, 512);
+
+ctx.fillStyle = '#ff0000';
+ctx.font = 'bold 115px Arial';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText('Eeeeeeeeeee', 512, 256);
+
+const signTexture = new THREE.CanvasTexture(signCanvas);
+
+const sign = new THREE.Mesh(
+  new THREE.PlaneGeometry(11, 5.5),
+  new THREE.MeshBasicMaterial({ map: signTexture })
+);
+
+sign.position.set(0, 5, -13.4);
+scene.add(sign);
+
 // Collision platforms
 const platforms = [];
 
