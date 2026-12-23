@@ -3,6 +3,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/webxr/VRButton.js';
 
 // OCEAN ORANGITANS
+const GAME_VERSION = '0.0.0.1';
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x79d9ed);
 scene.fog = new THREE.Fog(0x79d9ed, 45, 180);
@@ -29,9 +31,9 @@ const grassMat = new THREE.MeshStandardMaterial({ color: 0x38a84b });
 const sandMat = new THREE.MeshStandardMaterial({ color: 0xe8d28b });
 const woodMat = new THREE.MeshStandardMaterial({ color: 0x99602d });
 const leafMat = new THREE.MeshStandardMaterial({ color: 0x147c42 });
-const rockMat = new THREE.MeshStandardMaterial({ color: 0x777777 });
 const waterMat = new THREE.MeshStandardMaterial({
-  color: 0x159bd0, roughness: 0.3
+  color: 0x159bd0,
+  roughness: 0.3
 });
 
 // Ocean
@@ -58,16 +60,15 @@ const grass = new THREE.Mesh(
 grass.position.set(0, 0.5, -25);
 scene.add(grass);
 
-// GIANT EEEEEEEEEEE BLOCK
+// GIANT EEEEE BLOCK
 const giantBlock = new THREE.Mesh(
   new THREE.BoxGeometry(12, 8, 3),
   new THREE.MeshStandardMaterial({ color: 0xff3300 })
 );
-
 giantBlock.position.set(0, 5, -15);
 scene.add(giantBlock);
 
-// Giant sign text
+// TEST VERSION SIGN
 const signCanvas = document.createElement('canvas');
 signCanvas.width = 1024;
 signCanvas.height = 512;
@@ -80,7 +81,7 @@ ctx.fillStyle = '#ff0000';
 ctx.font = 'bold 115px Arial';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'middle';
-ctx.fillText('Eeeeeeeeeee', 512, 256);
+ctx.fillText('TEST 0.0.0.1', 512, 256);
 
 const signTexture = new THREE.CanvasTexture(signCanvas);
 
@@ -88,11 +89,10 @@ const sign = new THREE.Mesh(
   new THREE.PlaneGeometry(11, 5.5),
   new THREE.MeshBasicMaterial({ map: signTexture })
 );
-
 sign.position.set(0, 5, -13.4);
 scene.add(sign);
 
-// Collision platforms
+// COLLISION PLATFORMS
 const platforms = [];
 
 function makePlatform(x, y, z, width, depth, color = 0x45b85b) {
@@ -100,11 +100,17 @@ function makePlatform(x, y, z, width, depth, color = 0x45b85b) {
     new THREE.BoxGeometry(width, 0.7, depth),
     new THREE.MeshStandardMaterial({ color })
   );
+
   mesh.position.set(x, y, z);
   scene.add(mesh);
 
+  // Collision information stays in this array after respawning.
   platforms.push({
-    x, y: y + 0.35, z, width, depth
+    x,
+    y: y + 0.35,
+    z,
+    width,
+    depth
   });
 
   return mesh;
@@ -138,8 +144,10 @@ const course = [
 ];
 
 course.forEach((p, i) => {
-  makePlatform(p[0], p[1], p[2], p[3], p[4],
-    i % 3 === 0 ? 0xe9a33b : 0x45b85b);
+  makePlatform(
+    p[0], p[1], p[2], p[3], p[4],
+    i % 3 === 0 ? 0xe9a33b : 0x45b85b
+  );
 });
 
 // Checkpoints
@@ -151,9 +159,7 @@ const checkpoints = [
   { x: -2, y: 38, z: -124 }
 ];
 
-const checkpointMeshes = [];
-
-checkpoints.forEach((p, i) => {
+checkpoints.forEach(p => {
   const pole = new THREE.Mesh(
     new THREE.CylinderGeometry(0.12, 0.12, 3, 8),
     new THREE.MeshStandardMaterial({ color: 0xffffff })
@@ -167,14 +173,14 @@ checkpoints.forEach((p, i) => {
   );
   flag.position.set(p.x + 0.7, p.y + 3, p.z);
   scene.add(flag);
-
-  checkpointMeshes.push(pole);
 });
 
 // Palm trees
 function makeTree(x, z, scale = 1) {
   const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.25 * scale, 0.4 * scale, 5 * scale, 8),
+    new THREE.CylinderGeometry(
+      0.25 * scale, 0.4 * scale, 5 * scale, 8
+    ),
     woodMat
   );
   trunk.position.set(x, 2.5 * scale, z);
@@ -185,11 +191,13 @@ function makeTree(x, z, scale = 1) {
       new THREE.ConeGeometry(0.7 * scale, 4 * scale, 5),
       leafMat
     );
+
     leaf.position.set(
       x + Math.sin(i * Math.PI / 3) * 1.5 * scale,
       5 * scale,
       z + Math.cos(i * Math.PI / 3) * 1.5 * scale
     );
+
     leaf.rotation.z = Math.sin(i * Math.PI / 3) * 0.8;
     leaf.rotation.x = Math.cos(i * Math.PI / 3) * 0.8;
     scene.add(leaf);
@@ -198,7 +206,11 @@ function makeTree(x, z, scale = 1) {
 
 for (let i = 0; i < 16; i++) {
   const angle = i / 16 * Math.PI * 2;
-  makeTree(Math.cos(angle) * 17, -25 + Math.sin(angle) * 17, 0.8 + Math.random() * 0.5);
+  makeTree(
+    Math.cos(angle) * 17,
+    -25 + Math.sin(angle) * 17,
+    0.8 + Math.random() * 0.5
+  );
 }
 
 // Player
@@ -206,6 +218,7 @@ let velocityY = 0;
 let grounded = false;
 let yaw = 0;
 let pitch = 0;
+
 let checkpoint = { x: 0, y: 3, z: 5 };
 let checkpointNumber = 0;
 
@@ -214,36 +227,68 @@ camera.position.set(checkpoint.x, checkpoint.y, checkpoint.z);
 
 // Mobile controls
 const controls = document.createElement('div');
+
 controls.innerHTML = `
 <style>
 #joystick {
-  position:fixed; bottom:28px; left:22px;
-  width:120px; height:120px; border-radius:50%;
-  background:#ffffff55; border:3px solid white;
-  z-index:20; touch-action:none;
+  position:fixed;
+  bottom:28px;
+  left:22px;
+  width:120px;
+  height:120px;
+  border-radius:50%;
+  background:#ffffff55;
+  border:3px solid white;
+  z-index:20;
+  touch-action:none;
 }
 #stick {
-  position:absolute; width:48px; height:48px;
-  left:33px; top:33px; border-radius:50%;
+  position:absolute;
+  width:48px;
+  height:48px;
+  left:33px;
+  top:33px;
+  border-radius:50%;
   background:#ffffffcc;
 }
 #jump {
-  position:fixed; right:25px; bottom:42px;
-  width:85px; height:85px; border-radius:50%;
-  background:#65df75; border:3px solid white;
-  font-size:18px; font-weight:bold; z-index:20;
+  position:fixed;
+  right:25px;
+  bottom:42px;
+  width:85px;
+  height:85px;
+  border-radius:50%;
+  background:#65df75;
+  border:3px solid white;
+  font-size:18px;
+  font-weight:bold;
+  z-index:20;
   touch-action:none;
 }
 #gameInfo {
-  position:fixed; top:15px; left:15px;
-  color:white; font:bold 16px Arial;
-  text-shadow:2px 2px 4px black; z-index:20;
+  position:fixed;
+  top:15px;
+  left:15px;
+  color:white;
+  font:bold 16px Arial;
+  text-shadow:2px 2px 4px black;
+  z-index:20;
 }
 </style>
-<div id="gameInfo">OCEAN ORANGITANS<br>Checkpoint: 0/5</div>
-<div id="joystick"><div id="stick"></div></div>
+
+<div id="gameInfo">
+OCEAN ORANGITANS<br>
+Version: ${GAME_VERSION}<br>
+Checkpoint: 0/5
+</div>
+
+<div id="joystick">
+  <div id="stick"></div>
+</div>
+
 <button id="jump">JUMP</button>
 `;
+
 document.body.appendChild(controls);
 
 const joystick = document.getElementById('joystick');
@@ -258,6 +303,7 @@ let lookPointer = null;
 let lastLookX = 0;
 let lastLookY = 0;
 
+// Joystick
 joystick.addEventListener('pointerdown', e => {
   joyPointer = e.pointerId;
   joystick.setPointerCapture(e.pointerId);
@@ -269,6 +315,7 @@ joystick.addEventListener('pointermove', e => {
   const rect = joystick.getBoundingClientRect();
   const dx = e.clientX - (rect.left + rect.width / 2);
   const dy = e.clientY - (rect.top + rect.height / 2);
+
   const length = Math.min(42, Math.hypot(dx, dy));
   const angle = Math.atan2(dy, dx);
 
@@ -282,6 +329,7 @@ joystick.addEventListener('pointermove', e => {
 
 function stopJoystick(e) {
   if (e.pointerId !== joyPointer) return;
+
   joyPointer = null;
   moveX = 0;
   moveZ = 0;
@@ -291,8 +339,10 @@ function stopJoystick(e) {
 joystick.addEventListener('pointerup', stopJoystick);
 joystick.addEventListener('pointercancel', stopJoystick);
 
+// Jump
 jumpButton.addEventListener('pointerdown', e => {
   e.preventDefault();
+
   if (grounded) {
     velocityY = 9;
     grounded = false;
@@ -304,6 +354,7 @@ renderer.domElement.style.touchAction = 'none';
 
 renderer.domElement.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch') return;
+
   lookPointer = e.pointerId;
   lastLookX = e.clientX;
   lastLookY = e.clientY;
@@ -324,21 +375,29 @@ renderer.domElement.addEventListener('pointermove', e => {
 });
 
 function stopLook(e) {
-  if (e.pointerId === lookPointer) lookPointer = null;
+  if (e.pointerId === lookPointer) {
+    lookPointer = null;
+  }
 }
+
 renderer.domElement.addEventListener('pointerup', stopLook);
 renderer.domElement.addEventListener('pointercancel', stopLook);
 
 // Keyboard controls
 const keys = {};
+
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
+
   if (e.code === 'Space' && grounded) {
     velocityY = 9;
     grounded = false;
   }
 });
-window.addEventListener('keyup', e => keys[e.code] = false);
+
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+});
 
 // VR button
 document.body.appendChild(VRButton.createButton(renderer));
@@ -352,6 +411,7 @@ function updatePlayer(delta) {
   const forward = new THREE.Vector3(
     -Math.sin(yaw), 0, -Math.cos(yaw)
   );
+
   const right = new THREE.Vector3(
     Math.cos(yaw), 0, -Math.sin(yaw)
   );
@@ -371,6 +431,7 @@ function updatePlayer(delta) {
   if (movement.length() > 1) movement.normalize();
 
   const oldY = camera.position.y;
+
   camera.position.addScaledVector(movement, 8 * delta);
 
   velocityY -= 22 * delta;
@@ -379,12 +440,17 @@ function updatePlayer(delta) {
 
   // Landing collisions
   for (const p of platforms) {
-    const withinX = Math.abs(camera.position.x - p.x) < p.width / 2 + 0.25;
-    const withinZ = Math.abs(camera.position.z - p.z) < p.depth / 2 + 0.25;
+    const withinX =
+      Math.abs(camera.position.x - p.x) < p.width / 2 + 0.25;
+
+    const withinZ =
+      Math.abs(camera.position.z - p.z) < p.depth / 2 + 0.25;
+
     const feet = camera.position.y - playerHeight;
 
     if (
-      withinX && withinZ &&
+      withinX &&
+      withinZ &&
       velocityY <= 0 &&
       feet <= p.y &&
       oldY - playerHeight >= p.y - 0.25
@@ -404,18 +470,26 @@ function updatePlayer(delta) {
       i + 1 > checkpointNumber
     ) {
       checkpointNumber = i + 1;
+
       checkpoint = {
         x: p.x,
         y: p.y + playerHeight + 0.1,
         z: p.z
       };
-      gameInfo.innerHTML = `OCEAN ORANGITANS<br>Checkpoint: ${checkpointNumber}/5`;
+
+      gameInfo.innerHTML =
+        `OCEAN ORANGITANS<br>Version: ${GAME_VERSION}<br>Checkpoint: ${checkpointNumber}/5`;
     }
   });
 
   // Respawn after falling
   if (camera.position.y < -12) {
-    camera.position.set(checkpoint.x, checkpoint.y, checkpoint.z);
+    camera.position.set(
+      checkpoint.x,
+      checkpoint.y,
+      checkpoint.z
+    );
+
     velocityY = 0;
     grounded = true;
   }
@@ -431,6 +505,7 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
+// Resize
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
