@@ -4,25 +4,51 @@ import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 
 // OCEAN ORANGITANS
-const GAME_VERSION = '0.0.0.2';
+const GAME_VERSION = '0.0.0.3';
 
+const status = document.getElementById('status');
+status.textContent = 'OCEAN ORANGITANS | TEST ' + GAME_VERSION;
+
+window.addEventListener('error', e => {
+  status.textContent = 'GAME ERROR: ' + e.message;
+  console.error(e);
+});
+
+window.addEventListener('unhandledrejection', e => {
+  status.textContent = 'LOAD ERROR: ' + e.reason;
+  console.error(e.reason);
+});
+
+// SCENE
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x79d9ed);
 scene.fog = new THREE.Fog(0x79d9ed, 45, 180);
 
+// PLAYER RIG
 const playerRoot = new THREE.Group();
+playerRoot.position.set(0, 1.35, 5);
 scene.add(playerRoot);
 
+// CAMERA
 const camera = new THREE.PerspectiveCamera(
-  75, window.innerWidth / window.innerHeight, 0.1, 300
+  75,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  300
 );
-camera.position.set(0, 3, 5);
+camera.position.set(0, 1.7, 0);
 playerRoot.add(camera);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+// RENDERER
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.xr.enabled = true;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
 document.body.appendChild(renderer.domElement);
 
 // LIGHTING
@@ -66,7 +92,7 @@ const grass = new THREE.Mesh(
 grass.position.set(0, 0.5, -25);
 scene.add(grass);
 
-// GIANT SIGN BLOCK
+// GIANT SIGN
 const giantBlock = new THREE.Mesh(
   new THREE.BoxGeometry(12, 8, 3),
   new THREE.MeshStandardMaterial({ color: 0xff3300 })
@@ -86,7 +112,7 @@ ctx.fillStyle = '#ff0000';
 ctx.font = 'bold 115px Arial';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'middle';
-ctx.fillText('TEST 0.0.0.2', 512, 256);
+ctx.fillText('TEST 0.0.0.3', 512, 256);
 
 const signTexture = new THREE.CanvasTexture(signCanvas);
 
@@ -97,7 +123,7 @@ const sign = new THREE.Mesh(
 sign.position.set(0, 5, -13.4);
 scene.add(sign);
 
-// PLATFORM COLLISIONS
+// PLATFORMS
 const platforms = [];
 
 function makePlatform(x, y, z, width, depth, color = 0x45b85b) {
@@ -120,7 +146,7 @@ function makePlatform(x, y, z, width, depth, color = 0x45b85b) {
   return mesh;
 }
 
-// STARTING GROUND
+// START
 makePlatform(0, 1, 5, 14, 14, 0x39a94d);
 
 // COURSE
@@ -156,26 +182,34 @@ course.forEach((p, i) => {
 
 // CHECKPOINTS
 const checkpoints = [
-  { x: 5, y: 4, z: -12 },
-  { x: -2, y: 10, z: -30 },
-  { x: 10, y: 18, z: -55 },
-  { x: -8, y: 26, z: -82 },
-  { x: -2, y: 38, z: -124 }
+  { x: 5, z: -12 },
+  { x: -2, z: -30 },
+  { x: 10, z: -55 },
+  { x: -8, z: -82 },
+  { x: -2, z: -124 }
 ];
 
 checkpoints.forEach(p => {
+  const platform = platforms.find(item =>
+    item.x === p.x && item.z === p.z
+  );
+
+  const top = platform ? platform.top : 1.35;
+
   const pole = new THREE.Mesh(
     new THREE.CylinderGeometry(0.12, 0.12, 3, 8),
     new THREE.MeshStandardMaterial({ color: 0xffffff })
   );
-  pole.position.set(p.x, p.y + 2, p.z);
+
+  pole.position.set(p.x, top + 1.5, p.z);
   scene.add(pole);
 
   const flag = new THREE.Mesh(
     new THREE.BoxGeometry(1.5, 0.8, 0.08),
     new THREE.MeshStandardMaterial({ color: 0xffdd22 })
   );
-  flag.position.set(p.x + 0.7, p.y + 3, p.z);
+
+  flag.position.set(p.x + 0.7, top + 3, p.z);
   scene.add(flag);
 });
 
@@ -183,10 +217,14 @@ checkpoints.forEach(p => {
 function makeTree(x, z, scale = 1) {
   const trunk = new THREE.Mesh(
     new THREE.CylinderGeometry(
-      0.25 * scale, 0.4 * scale, 5 * scale, 8
+      0.25 * scale,
+      0.4 * scale,
+      5 * scale,
+      8
     ),
     woodMat
   );
+
   trunk.position.set(x, 2.5 * scale, z);
   scene.add(trunk);
 
@@ -210,6 +248,7 @@ function makeTree(x, z, scale = 1) {
 
 for (let i = 0; i < 16; i++) {
   const angle = i / 16 * Math.PI * 2;
+
   makeTree(
     Math.cos(angle) * 17,
     -25 + Math.sin(angle) * 17,
@@ -219,7 +258,6 @@ for (let i = 0; i < 16; i++) {
 
 // PLAYER MODEL
 let playerModel = null;
-const bones = {};
 
 const boneNames = [
   'Root', 'Spine', 'Chest', 'Neck', 'Head',
@@ -230,22 +268,22 @@ const boneNames = [
   'RightMiddle', 'RightRing', 'RightThumb'
 ];
 
-const loader = new GLTFLoader();
+const bones = {};
 
 const modelStatus = document.createElement('div');
 modelStatus.style.cssText =
-  'position:fixed;top:95px;left:15px;color:white;font:bold 14px Arial;text-shadow:2px 2px 4px black;z-index:20';
+  'position:fixed;top:65px;left:12px;color:white;font:bold 13px Arial;text-shadow:2px 2px 4px black;z-index:5;pointer-events:none';
 modelStatus.textContent = 'Monkey: Loading...';
 document.body.appendChild(modelStatus);
+
+const loader = new GLTFLoader();
 
 loader.load(
   './Monke_rigged.glb',
   gltf => {
     playerModel = gltf.scene;
-
     playerModel.scale.setScalar(1);
     playerModel.position.set(0, -1.7, 0);
-
     playerRoot.add(playerModel);
 
     playerModel.traverse(object => {
@@ -257,26 +295,29 @@ loader.load(
     const missing = boneNames.filter(name => !bones[name]);
 
     modelStatus.textContent = missing.length
-      ? 'Monkey loaded. Missing bones: ' + missing.join(', ')
+      ? 'Monkey loaded. Missing bones: ' + missing.length
       : 'Monkey loaded! All 21 bones found.';
   },
   undefined,
   error => {
-    console.error('Monkey model failed to load:', error);
-    modelStatus.textContent = 'Monkey model failed to load!';
+    console.error(error);
+    modelStatus.textContent = 'Monkey failed to load. Check GLB file.';
   }
 );
 
-// PLAYER MOVEMENT
+// GAME STATE
 let velocityY = 0;
 let grounded = false;
 let yaw = 0;
 let pitch = 0;
 
-let checkpoint = { x: 0, y: 3, z: 5 };
 let checkpointNumber = 0;
 
-const playerHeight = 1.7;
+let checkpoint = {
+  x: 0,
+  y: 1.35,
+  z: 5
+};
 
 // MOBILE CONTROLS
 const controls = document.createElement('div');
@@ -285,8 +326,8 @@ controls.innerHTML = `
 <style>
 #joystick {
   position:fixed;
-  bottom:28px;
-  left:22px;
+  bottom:25px;
+  left:20px;
   width:120px;
   height:120px;
   border-radius:50%;
@@ -307,7 +348,7 @@ controls.innerHTML = `
 #jump {
   position:fixed;
   right:25px;
-  bottom:42px;
+  bottom:40px;
   width:85px;
   height:85px;
   border-radius:50%;
@@ -320,18 +361,19 @@ controls.innerHTML = `
 }
 #gameInfo {
   position:fixed;
-  top:15px;
-  left:15px;
+  top:12px;
+  right:12px;
   color:white;
-  font:bold 16px Arial;
+  font:bold 14px Arial;
+  text-align:right;
   text-shadow:2px 2px 4px black;
-  z-index:20;
+  z-index:5;
+  pointer-events:none;
 }
 </style>
 
 <div id="gameInfo">
-OCEAN ORANGITANS<br>
-Version: ${GAME_VERSION}<br>
+TEST ${GAME_VERSION}<br>
 Checkpoint: 0/5
 </div>
 
@@ -399,7 +441,7 @@ jumpButton.addEventListener('pointerdown', e => {
   }
 });
 
-// SWIPE TO LOOK
+// LOOK
 renderer.domElement.style.touchAction = 'none';
 
 renderer.domElement.addEventListener('pointerdown', e => {
@@ -415,6 +457,7 @@ renderer.domElement.addEventListener('pointermove', e => {
 
   yaw -= (e.clientX - lastLookX) * 0.005;
   pitch -= (e.clientY - lastLookY) * 0.005;
+
   pitch = Math.max(-1.35, Math.min(1.35, pitch));
 
   lastLookX = e.clientX;
@@ -459,48 +502,41 @@ const previousHands = [
   new THREE.Vector3()
 ];
 
+const handPosition = new THREE.Vector3();
+const handWorld = new THREE.Vector3();
+const handPush = new THREE.Vector3();
 const handWasTouching = [false, false];
 
-const handPosition = new THREE.Vector3();
-const previousPosition = new THREE.Vector3();
-const handPush = new THREE.Vector3();
-
 function handTouchesPlatform(position, platform) {
-  const withinX =
-    Math.abs(position.x - platform.x) < platform.width / 2 + 0.3;
-
-  const withinZ =
-    Math.abs(position.z - platform.z) < platform.depth / 2 + 0.3;
-
-  const nearTop =
+  return (
+    Math.abs(position.x - platform.x) < platform.width / 2 + 0.3 &&
+    Math.abs(position.z - platform.z) < platform.depth / 2 + 0.3 &&
     position.y >= platform.top - 0.35 &&
-    position.y <= platform.top + 0.45;
-
-  return withinX && withinZ && nearTop;
+    position.y <= platform.top + 0.45
+  );
 }
 
-// BASIC HAND-PUSH LOCOMOTION
+// VR MOVEMENT
 function updateVRLocomotion() {
   if (!renderer.xr.isPresenting) return;
 
   for (let i = 0; i < controllers.length; i++) {
     const controller = controllers[i];
 
-    controller.getWorldPosition(handPosition);
+    controller.getWorldPosition(handWorld);
 
     let touching = false;
 
     for (const platform of platforms) {
-      if (handTouchesPlatform(handPosition, platform)) {
+      if (handTouchesPlatform(handWorld, platform)) {
         touching = true;
         break;
       }
     }
 
     if (touching && handWasTouching[i]) {
-      handPush.subVectors(previousHands[i], handPosition);
+      handPush.subVectors(previousHands[i], controller.position);
 
-      // Limit sudden movement spikes.
       if (handPush.length() > 0.25) {
         handPush.setLength(0.25);
       }
@@ -508,22 +544,26 @@ function updateVRLocomotion() {
       playerRoot.position.addScaledVector(handPush, 1.5);
     }
 
-    previousHands[i].copy(handPosition);
+    previousHands[i].copy(controller.position);
     handWasTouching[i] = touching;
   }
 
-  // Reset if the player falls too far.
   camera.getWorldPosition(handPosition);
 
   if (handPosition.y < -12) {
-    playerRoot.position.y += checkpoint.y - handPosition.y;
-    playerRoot.position.x += checkpoint.x - handPosition.x;
-    playerRoot.position.z += checkpoint.z - handPosition.z;
+    playerRoot.position.set(
+      checkpoint.x,
+      checkpoint.y,
+      checkpoint.z
+    );
   }
 }
 
 // VR BUTTON
-document.body.appendChild(VRButton.createButton(renderer));
+if ('xr' in navigator) {
+  const vrButton = VRButton.createButton(renderer);
+  document.body.appendChild(vrButton);
+}
 
 // PHYSICS
 const clock = new THREE.Clock();
@@ -551,37 +591,35 @@ function updatePlayer(delta) {
   if (keys.KeyS) inputZ += 1;
 
   const movement = new THREE.Vector3();
+
   movement.addScaledVector(right, inputX);
   movement.addScaledVector(forward, -inputZ);
 
   if (movement.length() > 1) movement.normalize();
 
-  const oldY = camera.position.y;
-
   playerRoot.position.addScaledVector(movement, 8 * delta);
 
+  const oldY = playerRoot.position.y;
+
   velocityY -= 22 * delta;
-  camera.position.y += velocityY * delta;
+  playerRoot.position.y += velocityY * delta;
+
   grounded = false;
 
-  // MORE RELIABLE PLATFORM LANDING
-  const feet = camera.position.y - playerHeight;
-
+  // PLATFORM LANDING
   for (const p of platforms) {
     const withinX =
-      Math.abs(playerRoot.position.x + camera.position.x - p.x)
-      < p.width / 2 + 0.3;
+      Math.abs(playerRoot.position.x - p.x) < p.width / 2 + 0.3;
 
     const withinZ =
-      Math.abs(playerRoot.position.z + camera.position.z - p.z)
-      < p.depth / 2 + 0.3;
+      Math.abs(playerRoot.position.z - p.z) < p.depth / 2 + 0.3;
 
     const crossedTop =
-      oldY - playerHeight >= p.top - 0.35 &&
-      feet <= p.top + 0.1;
+      oldY >= p.top - 0.1 &&
+      playerRoot.position.y <= p.top;
 
     if (withinX && withinZ && velocityY <= 0 && crossedTop) {
-      camera.position.y = p.top + playerHeight;
+      playerRoot.position.y = p.top;
       velocityY = 0;
       grounded = true;
       break;
@@ -589,39 +627,40 @@ function updatePlayer(delta) {
   }
 
   // CHECKPOINTS
-  const worldX = playerRoot.position.x + camera.position.x;
-  const worldZ = playerRoot.position.z + camera.position.z;
-  const worldY = playerRoot.position.y + camera.position.y;
-
   checkpoints.forEach((p, i) => {
+    const platform = platforms.find(item =>
+      item.x === p.x && item.z === p.z
+    );
+
+    if (!platform) return;
+
     if (
-      Math.abs(worldX - p.x) < 2.5 &&
-      Math.abs(worldZ - p.z) < 2.5 &&
-      worldY - playerHeight >= p.y - 0.5 &&
+      Math.abs(playerRoot.position.x - p.x) < 2.5 &&
+      Math.abs(playerRoot.position.z - p.z) < 2.5 &&
+      Math.abs(playerRoot.position.y - platform.top) < 1 &&
       i + 1 > checkpointNumber
     ) {
       checkpointNumber = i + 1;
 
       checkpoint = {
         x: p.x,
-        y: p.y + playerHeight + 0.1,
+        y: platform.top,
         z: p.z
       };
 
       gameInfo.innerHTML =
-        `OCEAN ORANGITANS<br>Version: ${GAME_VERSION}<br>Checkpoint: ${checkpointNumber}/5`;
+        `TEST ${GAME_VERSION}<br>Checkpoint: ${checkpointNumber}/5`;
     }
   });
 
-  // RESPAWN
-  if (worldY < -12) {
+  // FALL RESET
+  if (playerRoot.position.y < -12) {
     playerRoot.position.set(
       checkpoint.x,
-      0,
+      checkpoint.y,
       checkpoint.z
     );
 
-    camera.position.set(0, checkpoint.y, 0);
     velocityY = 0;
     grounded = true;
   }
@@ -631,7 +670,9 @@ function updatePlayer(delta) {
   camera.rotation.x = pitch;
 }
 
-// ANIMATION LOOP
+// START GAME
+status.textContent = 'OCEAN ORANGITANS | TEST ' + GAME_VERSION;
+
 renderer.setAnimationLoop(() => {
   const delta = Math.min(clock.getDelta(), 0.05);
 
@@ -645,3 +686,5 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+console.log('Ocean Orangitans Test ' + GAME_VERSION + ' started!');
